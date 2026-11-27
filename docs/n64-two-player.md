@@ -185,6 +185,14 @@ starts from the menus, kept across retries and restarts); a paused player's
 board is clipped at its frame, and the pause menu's song name is left out in
 two-player (both are placed for the whole GBA screen).
 
+Stats and input: a match adds player 1's game to the save's stats once, when
+it ends (then the save is written, as in single player) or when it is
+restarted or quit from the pause menu, whichever player paused
+(`n64TwoPlayerAddStats()`); player 2 may be a friend or the bot, so their
+game is not counted. A controller that went unread for a frame (the other
+player's pause menu, the countdown) sees the buttons it holds when reading
+resumes as held, not as new presses.
+
 ## Next
 
 - Player 2's own button mapping.

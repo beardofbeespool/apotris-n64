@@ -797,7 +797,13 @@ int GameScene::pauseMenu() {
     const bool shortGame = gameSeconds < 5 * 60 * 60;
 
     auto restartGame = [&]() {
-        addGameStats();
+#ifdef APOTRIS_N64
+        // two players: player 1's game counts, whichever player paused
+        if (n64TwoPlayerActive())
+            n64TwoPlayerAddStats();
+        else
+#endif
+            addGameStats();
 #ifdef APOTRIS_N64
         // two players: restart both games, from the top of the frame (this
         // runs inside one player's turn)
@@ -820,7 +826,13 @@ int GameScene::pauseMenu() {
         enableBlend(prevBld);
         sfx(SFX_MENUCANCEL);
         buildBG(3, 0, 27, 0, 1, true);
-        addGameStats();
+#ifdef APOTRIS_N64
+        // two players: player 1's game counts, whichever player paused
+        if (n64TwoPlayerActive())
+            n64TwoPlayerAddStats();
+        else
+#endif
+            addGameStats();
 #ifdef APOTRIS_N64
         // as at the end of a game (see endScreenSetup())
         saveSavefile();

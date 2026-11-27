@@ -27,9 +27,13 @@ extern void ppuRenderFrameRdp(int originX, int originY);
 void audioInit();
 void audioUpdate();
 void saveUpdate();
+bool savePending();
 
 // Longest a 1 KB piece of a save takes to write to SRAM, with margin
 constexpr int SAVE_CHUNK_US = 1500;
+// A pending save that has found no idle time for this many frames writes its
+// next piece anyway, so a long run of busy frames cannot hold it back for good
+constexpr int SAVE_MAX_WAIT_FRAMES = 60;
 // Longest a mixer_try_play() call takes (about 2 ms in ares), with margin
 constexpr int MIXER_CALL_US = 2500;
 
@@ -288,8 +292,13 @@ void readInputLate(uint32_t vblank, uint32_t busyTicks) {
     const uint32_t until = vblank + (delay > 0 ? delay : 0);
 
     // a pending save goes to SRAM a piece at a time, when there is time left
-    if ((int32_t)(until - get_ticks()) > (int32_t)TICKS_FROM_US(SAVE_CHUNK_US))
+    // (or when it has waited too long for some)
+    static int saveWaited = 0;
+    if ((int32_t)(until - get_ticks()) > (int32_t)TICKS_FROM_US(SAVE_CHUNK_US) ||
+        (savePending() && ++saveWaited >= SAVE_MAX_WAIT_FRAMES)) {
         saveUpdate();
+        saveWaited = 0;
+    }
 
     // Keep the audio fed while waiting, but not close to the read: a call
     // that has to decode more music takes up to about 2 ms.
@@ -305,6 +314,10 @@ void readInputLate(uint32_t vblank, uint32_t busyTicks) {
 
 u32 currentKeys[INPUT_PORTS] = {};
 u32 previousKeys[INPUT_PORTS] = {};
+
+// Frames shown so far, and the frame each controller was last read in
+u32 vsyncCount = 0;
+u32 lastPolled[INPUT_PORTS] = {};
 
 u32 readPad() {
     joypad_inputs_t in = directInputValid[inputPort]
@@ -589,6 +602,7 @@ void vsync() {
     logFrameStats(times, inputReadAt ? vblank - inputReadAt : 0);
     readInputLate(vblank, times.logic + drawTicks + inputReadTicks);
 
+    vsyncCount++;
     logicStart = get_ticks();
 }
 
@@ -613,7 +627,7 @@ void initRumble() {}
 void rumbleStop() {}
 
 s16 sinLut(int angle) {
-    float r = (float)angle * ((3.1459f) / 256);
+    float r = (float)angle * ((float)M_PI / 256);
     int adj = (int)((float)(1 << 12) * sinf(r));
     return (adj & 0xffff);
 }
@@ -626,8 +640,16 @@ void n64SetInputMuted(bool muted) { inputMuted = muted; }
 
 void key_poll() {
     joypad_poll();
-    previousKeys[inputPort] = currentKeys[inputPort];
-    currentKeys[inputPort] = inputMuted ? 0 : readPad();
+    const u32 keys = inputMuted ? 0 : readPad();
+    // In two-player one controller goes unread while the other player's own
+    // loop runs (their pause menu, the countdown). When reading resumes, what
+    // it holds counts as held, not as new presses, so a button pressed
+    // during the pause does not act the moment the game carries on.
+    const bool missedFrames =
+        n64TwoPlayerActive() && vsyncCount - lastPolled[inputPort] > 1;
+    previousKeys[inputPort] = missedFrames ? keys : currentKeys[inputPort];
+    currentKeys[inputPort] = keys;
+    lastPolled[inputPort] = vsyncCount;
 }
 
 uint32_t key_is_down(uint32_t key) { return currentKeys[inputPort] & key; }
@@ -797,6 +819,8 @@ void saveUpdate() {
     debugf("save: written to slot %d (save %lu)\n", saveSlot,
            (unsigned long)saveCounter);
 }
+
+bool savePending() { return saveWritten != -1; }
 
 // --- audio ----------------------------------------------------------------
 //

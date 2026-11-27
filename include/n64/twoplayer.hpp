@@ -45,6 +45,11 @@ extern bool n64PauseMenuOpen;
 // Restart both games at the end of the current frame (pause menu)
 void n64TwoPlayerRestart();
 
+// Adds the match to the save's stats: player 1's game only, whoever is live
+// (the save is controller 1's, and in CPU Battle player 2 is the bot). Called
+// once per match: when it ends, or when it is restarted or quit from pause.
+void n64TwoPlayerAddStats();
+
 // Which controller the game's key functions read (liba_n64.cpp)
 void n64SetInputPort(int port);
 

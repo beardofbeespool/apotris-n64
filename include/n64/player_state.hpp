@@ -9,8 +9,12 @@
 //     #define MY_STATE(X) X(game) X(clearTimer) X(effectList)
 //     N64_PLAYER_STATE(n64SwapMyState, MY_STATE)
 //
-// The stash starts as a copy of the globals' initial values, so the second
-// player starts from the same state the first did. See docs/n64-two-player.md.
+// The stash starts as a copy of the globals' initial values, so in the first
+// two-player game after power-on the second player starts from the same state
+// the first did. It is not reset after that: like player 1's live set, it
+// carries over from that player's previous game, and the game's own setup
+// (reset(), GameScene::init()) clears what needs clearing, as in single
+// player. See docs/n64-two-player.md.
 
 #include <cstddef>
 #include <cstring>

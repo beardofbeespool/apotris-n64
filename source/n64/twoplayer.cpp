@@ -223,6 +223,12 @@ public:
         if (winner != -1)
             wins[winner]++;
 
+        // count the match and save it now, as a single-player game end does
+        // (a console is often just switched off)
+        n64TwoPlayerAddStats();
+        saveSavefile();
+        framesSinceLastSave = 0;
+
         const Position pos = gameLayout[(int)GameElements::FIELD];
         const int x = pos.x / 8 + 1, y = pos.y / 8;
 
@@ -345,6 +351,8 @@ bool n64TwoPlayerCountdownDone() { return countdownDone; }
 void n64TwoPlayerCountdownFinished() { countdownDone = true; }
 
 void n64TwoPlayerRestart() { restartRequested = true; }
+
+void n64TwoPlayerAddStats() { asPlayer(0, [] { addGameStats(); }); }
 
 // Rendering needs only each player's world (which holds a snapshot of their
 // gradient), so it switches worlds without swapping the rest of the state
